@@ -1,0 +1,8 @@
+__pycache__/
+.pytest_cache/
+.venv/
+data/
+config.json
+*.eml
+*.db
+.DS_Store

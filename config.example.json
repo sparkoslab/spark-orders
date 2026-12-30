@@ -1,0 +1,8 @@
+{
+  "mailboxes": [
+    { "name": "Personal", "server": "imap.example.com", "user": "you@example.com", "password": "your-app-password" },
+    { "name": "Shopping", "server": "imap.example.com", "user": "shop@example.com", "password_env": "SHOPPING_MAIL_PASSWORD", "folder": "INBOX" }
+  ],
+  "days": 60,
+  "check_minutes": 10
+}
