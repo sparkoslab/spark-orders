@@ -14,7 +14,7 @@ cd spark-orders
 python3 server.py
 ```
 
-Open <http://localhost:8333>. Python 3.9 or newer is all it needs.
+Open <http://localhost:8333>. Python 3.9 or newer is all it needs. If that port is taken, add `--port 18333`.
 
 ## What it does
 

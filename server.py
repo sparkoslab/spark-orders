@@ -110,11 +110,12 @@ def main():
         print("Read %d emails, %d about orders." % mailbox.import_folder(book, args.folder), flush=True)
         book.close()
     app = build(read_config(ROOT / "config.json"), data, args.demo, (data / "orders.db").exists(), args.notify_cmd, args.notify_webhook)
+    srv = web.start(app, args, data)      # first, so a taken port stops everything before any mail is read
     if app.orders.watcher:
         app.orders.watcher.start()
     elif app.orders.later is not None:
         print("Showing the demo inbox. Add config.json to use your own (see README).", flush=True)
-    web.serve(web.start(app, args, data))
+    web.serve(srv)
 
 
 if __name__ == "__main__":

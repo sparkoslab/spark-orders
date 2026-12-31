@@ -48,6 +48,11 @@ class Locks(unittest.TestCase):
         for p in ("/../server.py", "/%2e%2e/config.json", "/data/orders.db"):
             self.assertEqual(self.ask("GET", p)[0], 404)
 
+    def test_busy_port(self):
+        app, self.port = start(self)
+        with self.assertRaisesRegex(SystemExit, "Can't use port %d .*--port 8333" % self.port):
+            web.start(app, argparse.Namespace(port=self.port, lan=False, host_name=[]), "")
+
     def test_key(self):
         app, self.port = start(self, lan=True)
         self.assertEqual(self.ask("GET", "/api/orders")[0], 401)

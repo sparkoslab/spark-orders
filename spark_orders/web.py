@@ -250,7 +250,10 @@ def start(app, args, data_dir):
             f.write_text(secrets.token_urlsafe(18))
             f.chmod(0o600)
         app.key = f.read_text().strip()
-    srv = Server(("0.0.0.0" if args.lan else "127.0.0.1", args.port), make_handler(app))
+    try:
+        srv = Server(("0.0.0.0" if args.lan else "127.0.0.1", args.port), make_handler(app))
+    except OSError as e:
+        raise SystemExit("Can't use port %d (%s). Try again with --port %d" % (args.port, e.strerror, 18333 if args.port == 8333 else 8333)) from None
     port = srv.server_address[1]
     if args.lan:
         print("%s is on your home network. Open this once on each device:\n  http://%s:%d/?k=%s" % (app.name, lan_address(), port, app.key), flush=True)
