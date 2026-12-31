@@ -28,7 +28,7 @@ const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const count = o => o.items.reduce((n, i) => n + (i.qty || 1), 0);
 const title = o => o.items.length ? o.items[0].name + (o.items.length > 1 ? ` + ${o.items.length - 1} more` : '') : o.order_id ? 'Order ' + o.order_id : 'Package';
 
-let data, tab = 'coming', open = null;
+let data, alerts, tab = 'coming', open = null;
 
 async function ask(path, body) {
   const r = await fetch(path, body ? { method: 'POST', headers: { 'X-Spark': '1', 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
@@ -70,6 +70,18 @@ function mail(d) {
     ${pk.length ? `<div class="glass digest"><b>Packages USPS knows about</b><ul>${pk.map(([n, w]) => `<li><div class="row"><span class="grow ell">${esc(known[n] ? (known[n].items.length ? title(known[n]) : known[n].store) : n)}</span><span class="dim">${w}</span></div></li>`).join('')}</ul></div>` : ''}`;
 }
 
+function news(a) {
+  const newest = {}, days = {};
+  for (const x of a.alerts) if (!newest[x.key]) { newest[x.key] = x; (days[iso(x.ts)] ??= []).push(x); }
+  const row = x => `<button class="card news" data-key="${esc(x.key)}" aria-current="${x.key === open}"><span class="pic">${svg(kind({ store: x.store, items: [{ name: x.title }] }))}</span>
+    <span class="words"><span class="t">${esc(x.title)}</span><span class="s">${esc([x.store !== x.title ? x.store : '', x.boxes > 1 ? `${x.count} of ${x.boxes} boxes` : ''].filter(Boolean).join(' · '))}</span>
+    <span class="way">${x.path.map((s, i) => `<span class="${i === x.path.length - 1 ? 'now ' + WORD[s][1] : ''}">${WORD[s][0]}</span>`).join('<i>→</i>')}</span></span>
+    <span class="side"><span class="when num">${new Date(x.ts * 1000).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</span></span></button>`;
+  const on = [a.hooks.command && 'your command', a.hooks.webhook && 'your webhook'].filter(Boolean).join(' and ');
+  return `<p class="dim told">${on ? `New ones also go to ${on}.` : 'Shown here only. Add notify_cmd or notify_webhook to be told (see README).'}</p>`
+    + (Object.keys(days).sort().reverse().map(d => `<section class="day"><h2>${dayName(d)}</h2>${days[d].map(row).join('')}</section>`).join('') || `<div class="glass empty"><b>No changes yet</b>When a delivery moves, it shows up here.</div>`);
+}
+
 function detail(o) {
   const step = { confirmed: 1, shipped: 2, delayed: 2, quiet: o.boxes.length ? 2 : 1, out_for_delivery: 3, probably_delivered: 4, delivered: 4, cancelled: 0 }[o.status];
   const head = o.status === 'cancelled' ? 'Canceled' : o.status === 'delivered' ? 'Delivered ' + dayName(iso(o.last)).replace(/^(Today|Yesterday)$/, x => x.toLowerCase()) : o.status === 'probably_delivered' ? 'Probably delivered'
@@ -93,9 +105,9 @@ function draw() {
   const on = data.orders.filter(o => !DONE.includes(o.status)), off = data.orders.filter(o => DONE.includes(o.status));
   const today = on.filter(o => o.eta === data.today).length, late = on.filter(o => o.status === 'delayed').length;
   $('#sum').textContent = [today ? `${today} arriving today` : 'Nothing due today', `${on.length} coming`, late ? `${late} delayed` : ''].filter(Boolean).join(' · ').replace('Nothing due today · 0 coming', 'Nothing on the way');
-  const n = { coming: on.length, done: off.length, mail: data.digest?.letters || '' };
+  const n = { coming: on.length, done: off.length, mail: data.digest?.letters || '', alerts: '' };
   for (const b of document.querySelectorAll('#tabs button')) { b.setAttribute('aria-selected', b.dataset.tab === tab); b.querySelector('b').textContent = n[b.dataset.tab]; }
-  $('#list').innerHTML = tab === 'coming' ? coming(on) : tab === 'done' ? done(off) : mail(data.digest);
+  $('#list').innerHTML = tab === 'coming' ? coming(on) : tab === 'done' ? done(off) : tab === 'mail' ? mail(data.digest) : news(alerts);
   const o = data.orders.find(x => x.key === open);
   if (!o) open = null;
   $('#detail').hidden = !o; $('main').classList.toggle('open', !!o); document.body.classList.toggle('open', !!o);
@@ -104,11 +116,12 @@ function draw() {
   const last = Math.max(0, ...boxes.map(b => b.checked));
   $('#source').hidden = !(data.demo || last || data.checking);
   $('#source').textContent = data.demo ? 'Demo inbox' : data.checking ? 'Reading mail…' : 'Checked ' + new Date(last * 1000).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-  $('#trouble').hidden = !bad.length;
-  $('#trouble').textContent = bad.map(b => `${b.name}: ${b.error}`).join(' ');
+  const trouble = [...bad.map(b => `${b.name}: ${b.error}`), data.alert_error].filter(Boolean).join(' ');
+  $('#trouble').hidden = !trouble;
+  $('#trouble').textContent = trouble;
   $('#check').hidden = !data.demo && !boxes.length;
 }
-async function load(path = 'api/orders', body) { data = await ask(path, body); draw(); return data; }
+async function load(path = 'api/orders', body) { data = await ask(path, body); alerts = await ask('api/alerts'); draw(); return data; }
 const wide = () => matchMedia('(min-width: 861px)').matches;
 
 $('#tabs').onclick = e => { const b = e.target.closest('button'); if (b) { tab = b.dataset.tab; open = null; draw(); } };

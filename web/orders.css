@@ -30,6 +30,11 @@ main:not(.open) { grid-template-columns: minmax(0, 1fr); max-width: 720px; }
 .pic .i { width: 25px; height: 25px; stroke-width: 1.5; }
 .card.gone .pic, .card.gone .t { opacity: .6; }
 
+.told { font-size: 13.5px; margin: 0 0 16px 30px; }
+.way { display: flex; flex-wrap: wrap; gap: 2px 7px; margin-top: 5px; font-size: 12.5px; color: var(--faint); } .way i { font-style: normal; opacity: .7; }
+.way .now { color: var(--txt); font-weight: 600; } .way .now.ok { color: var(--ok); } .way .now.warn { color: var(--warn); }
+.card.news { align-items: flex-start; }
+
 #detail { position: sticky; top: 24px; padding: 20px; max-height: calc(100vh - 48px); overflow: auto; }
 #detail .top { display: flex; gap: 13px; align-items: flex-start; }
 #detail h3 { font-size: 19px; letter-spacing: -.02em; line-height: 1.2; }
@@ -58,8 +63,8 @@ main:not(.open) { grid-template-columns: minmax(0, 1fr); max-width: 720px; }
   body { padding-left: 16px; padding-right: 16px; }
   main, main:not(.open) { display: block; max-width: none; }
   #check span { display: none; } #check { width: 42px; padding: 0; border-radius: 50%; }
-  #tabs { max-width: none; }
-  .day { padding-left: 24px; }
+  #tabs { max-width: none; } #tabs button { padding: 0 6px; }
+  .day { padding-left: 24px; } .told { margin-left: 24px; }
   .card { gap: 11px; padding: 12px; } .pic { width: 42px; height: 42px; }
   #detail { position: fixed; inset: auto 0 0 0; top: auto; z-index: 20; max-height: 88dvh; border-radius: 26px 26px 0 0; padding: 22px 20px calc(24px + env(safe-area-inset-bottom)); background: #070c10; animation: up .4s var(--spring); }
   body.open { overflow: hidden; } body.open::after { content: ""; position: fixed; inset: 0; z-index: 10; background: rgba(0,0,0,.6); }

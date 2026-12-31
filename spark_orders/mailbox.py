@@ -126,28 +126,29 @@ def read(raw):
         return mail_id(raw), {"kind": "unreadable", "why": "%s: %s" % (type(e).__name__, e), "ts": 0}
 
 
-def store(book, facts):
-    """Oldest first, across all mailboxes. Returns how many were new orders or updates."""
+def store(book, facts, history=()):
+    """Oldest first, across all mailboxes. Returns how many were new orders or updates. No alerts are sent for the ids in history."""
     n = 0
     for mid, f in sorted(facts, key=lambda x: x[1]["ts"] if x[1] else 0):
         if f and f["kind"] == "unreadable":
             book.put("unreadable", (book.get("unreadable") or 0) + 1)
             f = None
-        n += bool(book.add(mid, f) and f)
+        n += bool(book.add(mid, f, mid in history) and f)
     return n
 
 
 def import_folder(book, folder):
     """Every .eml under a folder. Returns (emails read, order emails)."""
     files = sorted(Path(folder).expanduser().rglob("*.eml"))
-    return len(files), store(book, [read(p.read_bytes()) for p in files])
+    facts = [read(p.read_bytes()) for p in files]
+    return len(files), store(book, facts, {mid for mid, _ in facts})
 
 
 class Watcher:
     """Checks every mailbox now and then in the background."""
 
-    def __init__(self, book, config):
-        self.book = book
+    def __init__(self, book, config, after=None):
+        self.book, self.after = book, after                     # after: called when a check is done
         self.boxes = [Mailbox(c, book, int(config.get("days", 60))) for c in check_config(config)]
         self.every = max(1, float(config.get("check_minutes", 10))) * 60
         self.state = [{"name": b.name, "ok": None, "error": "", "checked": 0} for b in self.boxes]
@@ -155,19 +156,23 @@ class Watcher:
 
     def check(self):
         with self.busy:
-            facts, marks = [], []
+            facts, marks, history = [], [], set()
             for b, s in zip(self.boxes, self.state):
+                first = self.book.get(b.place) is None             # weeks of old mail: fill the page, send no alerts
                 try:
                     got, mark = b.fetch()
                     facts += got
+                    history.update(mid for mid, _ in got if first)
                     marks.append((b.place, mark))
                     s.update(ok=True, error="", checked=time.time())
                 except MailError as e:
                     s.update(ok=False, error=str(e))
-            n = store(self.book, facts)
+            n = store(self.book, facts, history)
             for place, mark in marks:                              # saved last: a crash halfway means reading again, not missing one
                 self.book.put(place, mark)
-            return n
+        if self.after:
+            self.after()
+        return n
 
     def run(self):
         while True:

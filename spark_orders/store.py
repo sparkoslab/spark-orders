@@ -4,6 +4,7 @@ import re
 import sqlite3
 import threading
 import time
+from collections import Counter
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -11,6 +12,7 @@ from .parsers import track_url
 
 RANK = {"": 0, "confirmed": 1, "shipped": 2, "out_for_delivery": 3, "delivered": 4}
 OVER = ("delivered", "cancelled")
+NEWS = ("cancelled", "delivered", "out_for_delivery", "delayed", "shipped", "confirmed")      # if one email changes several things, the first of these is the news
 STALE_DAYS = 14          # no news for two weeks: stop calling it "on the way"
 
 SCHEMA = """
@@ -21,6 +23,8 @@ create table if not exists orders(key text primary key, store text, order_id tex
 create table if not exists boxes(key text primary key, order_key text, carrier text default '', tracking text default '', status text default '',
     status_ts real default 0, eta text default '', window text default '', url text default '', items text default '[]', shipper text default '');
 create table if not exists events(id integer primary key, order_key text, box_key text, ts real, status text, note text);
+create table if not exists alerts(id integer primary key autoincrement, key text, ts real, was text, now text, title text, store text, order_id text,
+    count integer, boxes integer, eta text, window text, todo text default '[]');
 create table if not exists seen(id text primary key);
 create table if not exists kv(k text primary key, v text);
 create index if not exists box_order on boxes(order_key);
@@ -67,6 +71,7 @@ class Book:
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
         self.lock = threading.RLock()
+        self.hooks = ()                                         # who wants to hear about news: set by alerts.Notifier
         if str(path) != ":memory:":
             Path(path).chmod(0o600)
 
@@ -88,14 +93,87 @@ class Book:
             return self.db.execute("select 1 from seen where id=?", (mid,)).fetchone() is not None
 
     # ---- writing ----
-    def add(self, mid, fact):
-        """One parsed email (or None). Returns True when it was new."""
+    def add(self, mid, fact, history=False):
+        """One parsed email (or None). Returns True when it was new. History goes in the feed, but nobody is told."""
         with self.lock, self.db:
             if self.db.execute("insert or ignore into seen values(?)", (mid,)).rowcount == 0:
                 return False
             if fact:
+                before = self._stand()
                 {"store": self._store, "amazon": self._amazon, "carrier": self._carrier, "digest": self._digest}[fact["kind"]](fact)
+                self._news(before, self._stand(), fact["ts"], () if history else self.hooks)
             return True
+
+    def _stand(self):
+        """Where every box and order stands: ({box: (order, status)}, {order: status})."""
+        return ({r["key"]: (r["order_key"], r["status"] or "confirmed") for r in self.db.execute("select key, order_key, status from boxes")},
+                {r["key"]: r["status"] for r in self.db.execute("select key, status from orders where hidden=0")})
+
+    def _news(self, before, after, ts, hooks):
+        """Compares before and after one email, so the same news from the shop and the carrier counts once. One alert per order at most."""
+        moved = {k for k in after[0] if after[0][k] != before[0].get(k)}
+        keys = {after[0][k][0] or k for k in moved} | {k for k in after[1] if after[1][k] != before[1].get(k)}
+        for key in sorted(keys):
+            mine = [k for k, (order, _) in after[0].items() if (order or k) == key]
+            if key not in after[1] and mine != [key]:
+                continue                                        # a hidden order
+            if key not in mine:
+                self.db.execute("update alerts set key=? where key in (%s)" % ",".join("?" * len(mine)), (key, *mine))      # a loose package found its order
+            was = self._tally([s for k, (order, s) in before[0].items() if order == key or k in mine and not order], before[1].get(key))
+            now = self._tally([after[0][k][1] for k in mine], after[1].get(key))
+            to = next((s for s in NEWS if now[s] > was[s]), None)
+            if not to:
+                continue
+            gone = next((s for s in reversed(NEWS) if was[s] > now[s]), "")
+            hit = [k for k in mine if after[0][k][1] == to and before[0].get(k, ("", ""))[1] != to] or mine
+            self._alert(key, ts, gone, to, hit, now, hooks if to != "confirmed" else ())      # you know that you just ordered something
+
+    @staticmethod
+    def _tally(boxes, order):
+        if order in OVER:
+            boxes = [order] * max(1, len(boxes))
+        elif order is not None and not boxes:
+            boxes = [order or "confirmed"]
+        return Counter(boxes)
+
+    def _alert(self, key, ts, was, now, hit, tally, hooks):
+        o = self.db.execute("select * from orders where key=?", (key,)).fetchone()
+        bs = [self.db.execute("select * from boxes where key=?", (k,)).fetchone() for k in hit]
+        items = [i["name"] for b in bs for i in json.loads(b["items"])] or [i["name"] for i in json.loads(o["items"] if o else "[]")]
+        store = o["store"] if o else bs[0]["shipper"].title() or bs[0]["carrier"] or "Package"
+        title = items[0] + (" + %d more" % (len(items) - 1) if len(items) > 1 else "") if items else store
+        day = date.fromtimestamp(ts).isoformat()
+        eta, window = min(((b["eta"], b["window"]) for b in bs if b["eta"] >= day), default=("", "")) if now not in OVER else ("", "")
+        self.db.execute("insert into alerts(key, ts, was, now, title, store, order_id, count, boxes, eta, window, todo) values(?,?,?,?,?,?,?,?,?,?,?,?)",
+                        (key, ts, was, now, title, store, o["order_id"] if o else "", tally[now], sum(tally.values()) - (tally["cancelled"] if now != "cancelled" else 0),
+                         eta, window, json.dumps(list(hooks))))
+
+    @staticmethod
+    def _told(r):
+        d = {k: r[k] for k in ("id", "key", "ts", "title", "store", "order_id", "count", "boxes", "eta", "window")}
+        return {**d, "from": r["was"], "to": r["now"], "todo": json.loads(r["todo"])}
+
+    def waiting(self):
+        with self.lock:
+            return [self._told(r) for r in self.db.execute("select * from alerts where todo!='[]' order by ts, id")]
+
+    def done(self, n, hook):
+        with self.lock, self.db:
+            r = self.db.execute("select todo from alerts where id=?", (n,)).fetchone()
+            self.db.execute("update alerts set todo=? where id=?", (json.dumps([h for h in json.loads(r["todo"]) if h != hook]), n))
+
+    def alerts(self, limit):
+        """Newest first, each with the way its order has come so far. Hidden orders stay out."""
+        with self.lock:
+            rows = [self._told(r) for r in self.db.execute("select * from alerts where key not in (select key from orders where hidden=1) order by ts, id")]
+        path = {}
+        for a in rows:
+            a.pop("todo")
+            steps = path.setdefault(a["key"], [])
+            if not steps or steps[-1] != a["to"]:
+                steps.append(a["to"])
+            a["path"] = list(steps)
+        return rows[::-1][:limit]
 
     def _event(self, order, box, ts, status, note):
         self.db.execute("insert into events(order_key, box_key, ts, status, note) values(?,?,?,?,?)", (order, box, ts, status, (note or "")[:200]))

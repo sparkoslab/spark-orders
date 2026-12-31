@@ -23,6 +23,7 @@ Open <http://localhost:8333>. Python 3.9 or newer is all it needs.
 - Joins a carrier's email to the order it belongs to, by tracking number
 - Shows items, total, boxes, tracking numbers and every update
 - Shows today's letters if you get the USPS Informed Delivery email
+- Keeps a feed of every change (On the way → Out for delivery → Delivered) and can tell a program or device in your home
 
 It uses plain rules, no AI. If a date isn't written in an email, it says so and doesn't guess.
 
@@ -44,18 +45,47 @@ Any other IMAP mailbox works too. No IMAP? Save the emails as `.eml` files and r
 
 If you'd rather not keep the password in a file, use `"password_env": "NAME"` and put it in that environment variable.
 
+## Get told when something moves
+
+The **Alerts** tab lists every change. To hear about them too, pick one or both:
+
+```bash
+python3 server.py --notify-cmd 'notify-send "Spark Orders"'                          # Linux desktop
+python3 server.py --notify-webhook http://192.168.1.50:8123/api/webhook/my-orders    # e.g. Home Assistant
+```
+
+Or put `"notify_cmd"` and `"notify_webhook"` in `config.json`. On a Mac, use the list form there:
+
+```json
+"notify_cmd": ["osascript", "-e", "on run a", "-e", "display notification (item 1 of a) with title \"Spark Orders\"", "-e", "end run"]
+```
+
+- **When:** shipped, out for delivery, delayed, delivered, canceled. Once each, even if the shop and the carrier both write. New orders show in the feed only.
+- **Command:** gets one sentence as its last argument (`Out for delivery: Desk Lamp (Amazon), by 8 PM`) and the details as JSON on standard input. No shell is involved, so words in an email can't run anything.
+- **Webhook:** the same JSON as a POST. Only addresses on this computer or your home network are accepted, checked again on every send. Redirects and proxies are ignored.
+- **If it fails:** the page says so, and it tries again at the next mail check. News older than a day stays in the feed and is not sent. In rare cases (a crash in the middle) one can arrive twice; the `id` tells you.
+- **First run:** the weeks of old mail it reads fill the feed without sending anything.
+- **Your own scripts:** `GET /api/alerts` returns the feed, newest first (`?limit=20`).
+
+It is as quick as your mail: an alert comes after the shop or carrier emails you and the next check runs (`check_minutes`, 10 by default). There is no push to your phone. We tested this with a test program and a test receiver on the same computer, not yet with a real Home Assistant or a real desktop pop-up.
+
+Try it with the demo: add `--demo` and press **Check mail**.
+
+![The alert feed](docs/alerts.jpg)
+
 ## Privacy
 
 - The mailbox is opened read-only. Nothing is marked as read, moved or deleted.
 - It looks at the sender and subject of recent mail and downloads only the emails that look like orders.
-- The only thing it connects to is your mail server. It never loads pictures from emails, which is how shops see that you opened one.
+- It connects to your mail server and, only if you set one, to your webhook at home. Nothing goes through a push service. It never loads pictures from emails, which is how shops see that you opened one.
 - Orders are kept in `data/orders.db` on this computer. Delete that file and they are gone.
 - It only answers on this computer, unless you start it with `--lan`. Then every device needs the key it prints.
 
 ## What it can't do
 
 - It only knows what the emails say. Amazon's emails often name the kind of thing ("1 Desk Lamp"), not the exact product, and sometimes no "delivered" email comes. An order with no news for two weeks moves out of the way as "No news lately".
-- It doesn't ask the carriers. Use the tracking button for that.
+- It doesn't ask the carriers or read their websites. Use the tracking button for that.
+- Outlook.com and Hotmail mailboxes don't work yet.
 - It reads US English emails and dollars.
 - We checked it on several hundred real emails, mostly from Amazon, USPS, UPS and small shops. The eBay reader, and the one for emails sent by FedEx itself, were only tested with made-up examples. If an email is missed, open an issue and describe its layout, without your personal details.
 

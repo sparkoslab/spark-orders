@@ -19,10 +19,10 @@ except ImportError:
     sync_playwright = None
 
 
-def start(test, lan=False):
+def start(test, lan=False, **alerts):
     tmp = tempfile.TemporaryDirectory()
     test.addCleanup(tmp.cleanup)
-    app = server.build(None, tmp.name)
+    app = server.build(None, tmp.name, **alerts)
     srv = web.start(app, argparse.Namespace(port=0, lan=lan, host_name=[]), tmp.name)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     test.addCleanup(srv.server_close)
@@ -41,6 +41,7 @@ class Locks(unittest.TestCase):
         app, self.port = start(self)
         self.assertEqual(self.ask("GET", "/api/orders")[0], 200)
         self.assertEqual(self.ask("GET", "/api/orders", Host="evil.example")[0], 403)
+        self.assertEqual(self.ask("GET", "/api/alerts", Host="evil.example")[0], 403)
         self.assertEqual(self.ask("POST", "/api/check", {})[0], 403)
         self.assertEqual(self.ask("POST", "/api/mark", {"key": "x", "what": "delivered"}, X_Spark="1")[0], 404)
         self.assertEqual(self.ask("POST", "/api/mark", {"key": [], "what": "drop"}, X_Spark="1")[0], 400)
@@ -50,6 +51,7 @@ class Locks(unittest.TestCase):
     def test_key(self):
         app, self.port = start(self, lan=True)
         self.assertEqual(self.ask("GET", "/api/orders")[0], 401)
+        self.assertEqual(self.ask("GET", "/api/alerts")[0], 401)
         self.assertEqual(self.ask("GET", "/api/orders", Cookie="key=" + app.key)[0], 200)
 
 
@@ -96,6 +98,9 @@ class Page(unittest.TestCase):
         self.assertEqual(p.locator(".card").count(), 4)
         p.click("[data-tab=mail]")
         self.assertIn("Springfield Public Library", p.inner_text("#list"))
+        p.click("[data-tab=alerts]")
+        way = p.locator(".card", has_text="Desk Lamp").locator(".way")
+        self.assertEqual(" ".join(way.inner_text().split()), "Ordered \u2192 On the way \u2192 Out for delivery \u2192 Delivered")
         self.assertEqual((self.bad, self.away), ([], []))
 
     def test_phone(self):
@@ -105,6 +110,8 @@ class Page(unittest.TestCase):
         self.assertIn("Cedar & Pine Coffee", p.inner_text("#detail"))
         p.click("[data-do=close]")
         self.assertFalse(p.is_visible("#detail"))
+        p.click("[data-tab=alerts]")
+        p.wait_for_selector(".way")
         self.assertLessEqual(p.evaluate("document.documentElement.scrollWidth"), 390)
         self.assertEqual((self.bad, self.away), ([], []))
 
