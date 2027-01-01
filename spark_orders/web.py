@@ -252,8 +252,8 @@ def start(app, args, data_dir):
         app.key = f.read_text().strip()
     try:
         srv = Server(("0.0.0.0" if args.lan else "127.0.0.1", args.port), make_handler(app))
-    except OSError as e:
-        raise SystemExit("Can't use port %d (%s). Try again with --port %d" % (args.port, e.strerror, 18333 if args.port == 8333 else 8333)) from None
+    except (OSError, OverflowError) as e:
+        raise SystemExit("Can't use port %d (%s). Try again with --port %d" % (args.port, getattr(e, "strerror", None) or "ports go up to 65535", 18333 if args.port == 8333 else 8333)) from None
     port = srv.server_address[1]
     if args.lan:
         print("%s is on your home network. Open this once on each device:\n  http://%s:%d/?k=%s" % (app.name, lan_address(), port, app.key), flush=True)

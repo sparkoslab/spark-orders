@@ -14,7 +14,9 @@ cd spark-orders
 python3 server.py
 ```
 
-Open <http://localhost:8333>. Python 3.9 or newer is all it needs. If that port is taken, add `--port 18333`.
+Open <http://localhost:8333>. Python 3.9 or newer and git are all it needs. If that port is taken, add `--port 18333`.
+
+> **Tried:** the demo, on a Mac (Python 3.9) and in a bare Linux container (Python 3.14), clicked through in Chromium and in WebKit, the engine Safari uses. **Not proven yet:** the eBay and FedEx readers on real emails, a real desktop pop-up, a real phone, Windows.
 
 ## What it does
 
