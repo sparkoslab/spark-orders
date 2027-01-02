@@ -103,8 +103,25 @@ The browser tests also need `pip install playwright` and `playwright install chr
 
 `python3 tools/web_demo/build.py out/orders` rebuilds the browser demo from the app's own page. `tests/test_web_demo.py` asks it and the real demo server the same 26,000 questions and compares every answer (needs Node).
 
+## Part of Spark OS
+
+It works alone, and with the other [Spark OS Lab](https://sparkoslab.github.io) apps: `spark-os install orders`.
+
+| | |
+|---|---|
+| **Start here** | [Spark OS](https://github.com/sparkoslab/spark-os): one command and one page for everything below |
+| **Home** | [Home](https://github.com/sparkoslab/spark-home) lights, plugs, climate · [Cams](https://github.com/sparkoslab/spark-security-cams) every camera on one page · [Eye](https://github.com/sparkoslab/sparks-eye) weather, earthquakes and aircraft on one map · [VPN](https://github.com/sparkoslab/spark-vpn) a private way into your home |
+| **AI** | [Voice](https://github.com/sparkoslab/spark-voice) talk to your own model · [Cortex](https://github.com/sparkoslab/spark-cortex) one memory for every model · [Room](https://github.com/sparkoslab/spark-room) agents that settle objections before they act · [Switch](https://github.com/sparkoslab/spark-switch) one address for all your models |
+| **Every day** | [Orders](https://github.com/sparkoslab/spark-orders) deliveries from your own mailbox · [GPS](https://github.com/sparkoslab/spark-gps) maps and directions that work offline · [Auto](https://github.com/sparkoslab/spark-auto) your car in 3D · [Stream](https://github.com/sparkoslab/spark-stream) your own films and music · [Remote](https://github.com/sparkoslab/spark-remote) your phone as a trackpad |
+| **3D printing** | [Printer](https://github.com/sparkoslab/spark-printer) watch and steer a Bambu Lab printer · [Glow](https://github.com/sparkoslab/spark-gridfinity-glow) drawers that light up · [Labels](https://github.com/sparkoslab/spark-labels) two-color drawer labels · [AMS Stacker](https://github.com/sparkoslab/spark-ams-stacker) two AMS units over a P2S |
+| **Build it** | [Glass Orb V1](https://github.com/sparkoslab/spark-orb-v1) a glass orb for your desk · [Dual Rack](https://github.com/sparkoslab/spark-dual-rack) a tower for two small AI computers |
+
+Found it useful? A star helps other people find it. Something broken? [Open an issue](https://github.com/sparkoslab/spark-orders/issues), and leave your keys and addresses out of it.
+
+**Running your own private homelab tools?** See the [Spark Glass UI & Homelab Ops Starter Kit](https://sparkoslab.github.io/kits/#glass-ops) and all [Spark OS Lab Field Guides & Kits](https://sparkoslab.github.io/kits/).
+
 ## License
 
-**Free for personal use**: your home, your home lab, learning and hobby projects, under the [PolyForm Noncommercial License 1.0.0](LICENSE). **If you use it to make money, you need a paid license**: [what counts, and how to get one](COMMERCIAL_LICENSE.md).
+**Free for personal use**: your home, your home lab, learning and hobby projects, under the [PolyForm Noncommercial License 1.0.0](LICENSE). **If you use it to make money, you need a paid license**: [what counts, and how to get one](COMMERCIAL_LICENSE.md) ([sparkoslab.github.io/licensing](https://sparkoslab.github.io/licensing/)).
 
 Everything up to commit [`309ff4f`](https://github.com/sparkoslab/spark-orders/tree/309ff4f) came out under MIT, and those copies stay MIT.
