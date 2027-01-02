@@ -20,7 +20,8 @@ ORDERISH = re.compile(r"order|shipped|shipment|ship(ping)? (notice|confirmation)
 NEWS = re.compile(r"order|shipped|shipment|deliver|tracking|on (its|the) way|package", re.I)
 NOT_PROGRESS = re.compile(r"\b(review|rate|feedback|how did|survey|save \d|% off|sale|coupon|abandon|left (something|items)|complete your (order|purchase)|"
                           r"still (thinking|interested)|back in stock|reorder|refund|return (request|label|started)|invoice reminder)\b", re.I)
-CARRIER_MAIL = {"ups.com": "UPS", "usps.com": "USPS", "fedex.com": "FedEx", "dhl.com": "DHL"}
+CARRIER_MAIL = {"ups.com": "UPS", "usps.com": "USPS", "fedex.com": "FedEx", "dhl.com": "DHL",
+                "kitewing.example": "Kitewing Parcel"}      # the demo inbox's made-up courier. An address ending in .example can't exist
 
 # ---------------- turning an email into lines of text ----------------
 SPACE = re.compile("[ \\t\u00a0\u00ad\u034f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]+")
@@ -74,7 +75,7 @@ def links(h, sender):
 SHAPES = [("UPS", re.compile(r"\b(1Z[0-9A-Z]{16})\b")), ("Amazon", re.compile(r"\b(TBA\d{12})\b")),
           ("USPS", re.compile(r"\b((?:420\d{5}(?:\d{4})?)?9[1-5]\d{18,24})\b")), ("USPS", re.compile(r"\b([A-Z]{2}\d{9}US)\b"))]
 NAMES = {"ups": "UPS", "usps": "USPS", "fedex": "FedEx", "dhl": "DHL", "dhl express": "DHL", "ontrac": "OnTrac", "lasership": "LaserShip", "amazon": "Amazon",
-         "united parcel service": "UPS", "u.s. postal service": "USPS", "federal express": "FedEx", "sf express": "SF Express"}
+         "united parcel service": "UPS", "u.s. postal service": "USPS", "federal express": "FedEx", "sf express": "SF Express", "kitewing parcel": "Kitewing Parcel"}
 WORDS = "|".join(sorted(map(re.escape, NAMES), key=len, reverse=True))
 NUMBER = r"([A-Z0-9]*\d[A-Z0-9]{7,33})"
 TRACK_PAGE = {"UPS": "https://www.ups.com/track?tracknum=%s", "USPS": "https://tools.usps.com/go/TrackConfirmAction?tLabels=%s",

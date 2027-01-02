@@ -5,6 +5,7 @@ import json
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from pathlib import Path
 
@@ -17,6 +18,14 @@ try:
     from playwright.sync_api import sync_playwright
 except ImportError:
     sync_playwright = None
+
+
+def until(p, js, arg=None):
+    """Waits for something on the page. Playwright's own wait_for_function uses eval, which the page's security rules forbid."""
+    end = time.time() + 15
+    while not p.evaluate(js, arg):
+        assert time.time() < end, "still waiting for " + js
+        p.wait_for_timeout(50)
 
 
 def start(test, lan=False, **alerts):
@@ -62,6 +71,17 @@ class Locks(unittest.TestCase):
         self.assertEqual(self.ask("GET", "/api/orders", Cookie="key=" + app.key)[0], 200)
 
 
+# every font size times n, then: what sticks out of the window or out of its own box, and which neighbors overlap
+BIG = """n => { const all = [...document.querySelectorAll('body *')].filter(e => !e.closest('script, svg, #toast'));
+  for (const [e, px] of all.map(e => [e, parseFloat(getComputedStyle(e).fontSize)])) e.style.fontSize = px * n + 'px';
+  const r = e => e.getBoundingClientRect(), on = all.filter(e => r(e).width && r(e).height && !e.closest('[inert]')), bad = [];
+  for (const e of on) if (r(e).right > innerWidth + 1 || r(e).left < -1) bad.push(['off the side', e.outerHTML.slice(0, 90)]);
+  for (const e of on) if (e.matches('button, .pill, .t, .s, .box, .line, .n, h1, h2, h3') && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 3) && getComputedStyle(e).display !== 'inline') bad.push(['cut', e.outerHTML.slice(0, 90)]);
+  for (const c of document.querySelectorAll('.card, header, .ev, .line, .digest .row')) { const k = [...c.children].filter(e => r(e).width);
+    k.forEach((a, i) => k.slice(i + 1).forEach(b => { const x = r(a), y = r(b); if (Math.min(x.right, y.right) - Math.max(x.left, y.left) > 1 && Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top) > 1) bad.push(['overlap', a.outerHTML.slice(0, 60)]); })); }
+  for (const e of all) e.style.fontSize = ''; return bad.slice(0, 6); }"""
+
+
 @unittest.skipUnless(sync_playwright, "playwright is not installed")
 class Page(unittest.TestCase):
     @classmethod
@@ -93,9 +113,10 @@ class Page(unittest.TestCase):
         self.assertEqual(p.locator(".card").count(), 7)
         self.assertIn("Arriving today", p.inner_text("#detail"))
         p.click("#check")
-        p.wait_for_selector("text=A new email came in")
-        self.assertIn("Nothing due today", p.inner_text("#sum"))
-        p.click(".card >> nth=0")
+        p.wait_for_selector("#toast:has-text('Desk Lamp + 1 more: delivered')")
+        self.assertIn("1 arrived today", p.inner_text("#sum"))
+        self.assertIn("Delivered", p.locator("#list .day.today .card", has_text="Desk Lamp").inner_text())
+        p.click(".card >> nth=1")
         p.click("[data-do=delivered]")
         p.click("[data-tab=done]")
         self.assertEqual(p.locator(".card").count(), 5)
@@ -104,7 +125,7 @@ class Page(unittest.TestCase):
         p.wait_for_selector("text=Hidden")
         self.assertEqual(p.locator(".card").count(), 4)
         p.click("[data-tab=mail]")
-        self.assertIn("Springfield Public Library", p.inner_text("#list"))
+        self.assertIn("Public Library", p.inner_text("#list"))
         p.click("[data-tab=alerts]")
         way = p.locator(".card", has_text="Desk Lamp").locator(".way")
         self.assertEqual(" ".join(way.inner_text().split()), "Ordered \u2192 On the way \u2192 Out for delivery \u2192 Delivered")
@@ -120,7 +141,42 @@ class Page(unittest.TestCase):
         p.click("[data-tab=alerts]")
         p.wait_for_selector(".way")
         self.assertLessEqual(p.evaluate("document.documentElement.scrollWidth"), 390)
+        self.assertIn("Post office report from", p.inner_text("#list") if p.click("[data-tab=mail]") is None else "")
         self.assertEqual((self.bad, self.away), ([], []))
+
+    def test_keyboard(self):
+        """An order that opens takes the keyboard along, and gives it back to the same line. The list written anew in between doesn't lose it."""
+        for size in ({"width": 390, "height": 844}, {"width": 1280, "height": 860}):
+            p = self.open(viewport=size)
+            at = lambda: p.evaluate("[document.activeElement.id || document.activeElement.className, document.activeElement.dataset.key ?? '']")                     # noqa: E731
+            p.focus("#list .card >> nth=3")
+            key = at()[1]
+            p.keyboard.press("Enter")
+            until(p, "document.activeElement.id === 'detail'")
+            for _ in range(30 if size["width"] < 800 else 1):                       # on a phone the keyboard can't leave the open order
+                p.keyboard.press("Tab")
+                self.assertTrue(p.evaluate("document.activeElement === document.body || !!document.activeElement.closest('#detail')"))
+            p.keyboard.press("Escape")
+            until(p, "document.querySelector('#detail').hidden")
+            self.assertEqual(at()[1], key)
+            self.app.orders.check(None)
+            p.evaluate("load()") if p.evaluate("typeof load === 'function'") else p.evaluate("dispatchEvent(new PopStateEvent('popstate'))")
+            self.assertEqual(at()[1], key)
+            self.assertEqual(self.bad, [])
+
+    def test_big_text(self):
+        """Text at 200%: nothing runs off the side or over its neighbor, on the smallest common phone width too."""
+        for width in (320, 390, 1280):
+            p = self.open(viewport={"width": width, "height": 844})
+            for tab in ("coming", "done", "mail", "alerts"):
+                p.click("[data-tab=%s]" % tab)
+                for opened in (False, True) if tab == "coming" else (False,):
+                    if opened:
+                        p.click(".card >> nth=2")
+                    for zoom in (1, 2):
+                        self.assertEqual(p.evaluate(BIG, zoom), [], (width, tab, opened, zoom))
+                    if opened:
+                        p.click("[data-do=close]")
 
     def test_words_in_a_mail_are_only_words(self):
         """HTML hidden in an email's text must show as text and never run."""

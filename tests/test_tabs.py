@@ -2,7 +2,7 @@
 desktop; a browser that Playwright hasn't installed is skipped."""
 import unittest
 
-from test_app import start
+from test_app import start, until
 
 try:
     from playwright.sync_api import Error, sync_playwright
@@ -42,6 +42,30 @@ class Tabs(unittest.TestCase):
         for tab in TABS[1:]:
             p.go_forward()
             self.shown(p, tab)
+        p.click("#list .card >> nth=1")                       # an order has an address, too
+        key = p.evaluate("decodeURIComponent(location.hash).split('/').slice(1).join('/')")
+        there = lambda: until(p, "k => !document.querySelector('#detail').hidden && document.querySelector('#list .card[aria-current=true]')?.dataset.key === k", arg=key)      # noqa: E731
+        gone = lambda: until(p, "document.querySelector('#detail').hidden && !location.hash.includes('/')")                                                                                   # noqa: E731
+        there()
+        self.refresh(p)
+        there()
+        p.go_back()
+        gone()
+        p.go_forward()
+        there()
+        p.click("[data-do=close]")
+        gone()
+        p.goto("about:blank")
+        p.goto(opened("alerts") + "/" + key)
+        there()
+        p.click("[data-do=close]")
+        gone()
+        self.shown(p, "alerts")
+        for lost in ("/nope", "/%zz", "/%00"):
+            p.goto("about:blank")
+            p.goto(opened("coming") + lost)
+            self.shown(p, "coming")
+            until(p, "!(document.querySelector('#detail [data-do=close]') && location.hash.includes('/'))")
         for address, tab in ((opened(TABS[-1]), TABS[-1]), (url + "/#nonsense", TABS[0])):
             p.goto("about:blank")
             p.goto(address)

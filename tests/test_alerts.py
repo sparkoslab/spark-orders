@@ -20,6 +20,7 @@ import server
 from spark_orders import alerts, demo, mailbox
 from spark_orders.store import Book
 from test_app import start
+from amazon_mail import amazon
 
 A, UPS, UPS2 = "111-0000001-0000001", "1ZDEMO000000000001", "1ZDEMO000000000002"
 LAMP, COFFEE = [(1, "Desk Lamp")], [("Coffee", "2 lb", 1, "$24.00")]
@@ -74,8 +75,8 @@ class Detect(unittest.TestCase):
         self.addCleanup(self.book.close)
 
     def test_whole_way(self):
-        feed(self.book, demo.amazon(ago(9), "ordered", A, LAMP, "Arriving today"), demo.amazon(ago(7), "shipped", A, LAMP, "Arriving today", "B1"),
-             demo.amazon(ago(4), "out", A, LAMP, "Arriving today by 8 PM", "B1"), demo.amazon(ago(1), "delivered", A, LAMP, "Delivered today", "B1"))
+        feed(self.book, amazon(ago(9), "ordered", A, LAMP, "Arriving today"), amazon(ago(7), "shipped", A, LAMP, "Arriving today", "B1"),
+             amazon(ago(4), "out", A, LAMP, "Arriving today by 8 PM", "B1"), amazon(ago(1), "delivered", A, LAMP, "Delivered today", "B1"))
         self.assertEqual(moves(self.book), [("", "confirmed"), ("confirmed", "shipped"), ("shipped", "out_for_delivery"), ("out_for_delivery", "delivered")])
         last = self.book.alerts(1)[0]
         self.assertEqual(last["path"], ["confirmed", "shipped", "out_for_delivery", "delivered"])
@@ -292,7 +293,7 @@ class Wiring(unittest.TestCase):
         end = time.time() + 10
         while not hook.got and time.time() < end:
             time.sleep(.02)
-        self.assertEqual([b["text"] for _, _, b in hook.got], ["Delivered: Desk Lamp + 1 more (Amazon)"])
+        self.assertEqual([b["text"] for _, _, b in hook.got], ["Delivered: Desk Lamp + 1 more (Lampwick & Kettle)"])
         for bad in ("0", "-1", "x"):
             self.assertEqual(ask("/api/alerts?limit=" + bad)[0], 400)
         self.assertNotIn("webhook/orders", json.dumps(ask("/api/alerts")[1]))

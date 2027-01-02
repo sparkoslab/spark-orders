@@ -4,11 +4,13 @@
 
 Every order and delivery on one page, read from your own mailbox by your own computer. No company scans your email for it.
 
-![Spark Orders](docs/desktop.jpg)
+**[Try it in your browser](https://sparkoslab.github.io/demo/orders/)**, nothing to install: made-up orders, and no mailbox asked for.
 
-## Try it in three commands
+![Spark Orders, showing its demo inbox](docs/desktop.jpg)
 
-No mailbox needed. The demo inbox is full of made-up orders that go through the same reader as real ones. Press **Check mail** and a new one arrives.
+## Run it in three commands
+
+No mailbox needed. The demo inbox is full of made-up orders, from invented shops, that go through the same reader as real ones. Press **Check mail** and a new one arrives.
 
 ```bash
 git clone https://github.com/sparkoslab/spark-orders
@@ -18,7 +20,7 @@ python3 server.py
 
 Open <http://localhost:8333>. Python 3.9 or newer and git are all it needs. If that port is taken, add `--port 18333`.
 
-> **Tried:** the demo, on a Mac (Python 3.9) and in a bare Linux container (Python 3.14), clicked through in Chromium and in WebKit, the engine Safari uses. **Not proven yet:** the eBay and FedEx readers on real emails, a real desktop pop-up, a real phone, Windows.
+> **Tried:** the demo, on a Mac (Python 3.9) and in a bare Linux container (Python 3.14), clicked through in Chromium and in WebKit, the engine Safari uses. The browser demo was clicked through in those two and in Firefox, at phone and desktop size. **Not proven yet:** the eBay and FedEx readers on real emails, a real desktop pop-up, a real phone, Windows.
 
 ## What it does
 
@@ -98,6 +100,8 @@ python3 -m unittest discover tests
 ```
 
 The browser tests also need `pip install playwright` and `playwright install chromium`; without them they are skipped.
+
+`python3 tools/web_demo/build.py out/orders` rebuilds the browser demo from the app's own page. `tests/test_web_demo.py` asks it and the real demo server the same 26,000 questions and compares every answer (needs Node).
 
 ## License
 

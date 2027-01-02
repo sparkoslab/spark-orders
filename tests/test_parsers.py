@@ -5,6 +5,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from spark_orders import demo, parsers
+from amazon_mail import amazon
 
 WHEN = datetime(2026, 3, 11, 9, 30)      # a Wednesday
 T = WHEN.timestamp()
@@ -61,7 +62,7 @@ class Mails(unittest.TestCase):
         self.assertEqual(f["order_url"], "")
 
     def test_amazon(self):
-        f = parsers.parse(demo.amazon(WHEN, "shipped", "111-0000001-0000001", [(1, "Desk Lamp"), (2, "USB-C Cable")], "Arriving tomorrow", "BOX1"))
+        f = parsers.parse(amazon(WHEN, "shipped", "111-0000001-0000001", [(1, "Desk Lamp"), (2, "USB-C Cable")], "Arriving tomorrow", "BOX1"))
         b = f["blocks"][0]
         self.assertEqual((f["status"], b["order_id"], b["box"], b["eta"]), ("shipped", "111-0000001-0000001", "BOX1", "2026-03-12"))
         self.assertEqual(b["items"], [{"name": "Desk Lamp", "qty": 1}, {"name": "USB-C Cable", "qty": 2}])

@@ -329,6 +329,15 @@ class Book:
         return {"now": now, "today": today, "orders": out, "digest": self.get("digest")}
 
     @staticmethod
+    def _once(events):
+        """A shop's email moves the order and its box. That is one line in the story, not two."""
+        out = []
+        for e in events:
+            if not out or (e["ts"], e["status"], e["note"]) != (out[-1]["ts"], out[-1]["status"], out[-1]["note"]):
+                out.append({k: e[k] for k in ("ts", "status", "note")})
+        return out
+
+    @staticmethod
     def _shape(key, store, oid, placed, total, url, items, boxes, status, ts, events, now):
         st = [b["status"] for b in boxes if b["status"] != "cancelled"]
         if status == "cancelled" or boxes and not st:
@@ -352,7 +361,7 @@ class Book:
         return {"key": key, "store": store, "order_id": oid, "placed": placed, "total": total, "url": url, "items": items or [i for b in boxes for i in b["items"]],
                 "boxes": [{k: b[k] for k in ("key", "carrier", "tracking", "status", "status_ts", "eta", "window", "url", "items")} for b in boxes],
                 "status": word, "last": last, "eta": etas[0] if etas else "", "window": first["window"] if first else "",
-                "events": [{k: e[k] for k in ("ts", "status", "note")} for e in events]}
+                "events": Book._once(events)}
 
 
 def day_after(iso, n):

@@ -6,3 +6,4 @@ config.json
 *.eml
 *.db
 .DS_Store
+/out/
