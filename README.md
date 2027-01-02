@@ -1,5 +1,7 @@
 # Spark Orders
 
+[![License: free for personal use](https://img.shields.io/badge/license-PolyForm_Noncommercial_1.0.0-blue)](LICENSE) [![Commercial use: paid license](https://img.shields.io/badge/commercial_use-paid_license-orange)](COMMERCIAL_LICENSE.md)
+
 Every order and delivery on one page, read from your own mailbox by your own computer. No company scans your email for it.
 
 ![Spark Orders](docs/desktop.jpg)
@@ -95,4 +97,10 @@ Try it with the demo: add `--demo` and press **Check mail**.
 python3 -m unittest discover tests
 ```
 
-The browser tests also need `pip install playwright` and `playwright install chromium`; without them they are skipped. MIT.
+The browser tests also need `pip install playwright` and `playwright install chromium`; without them they are skipped.
+
+## License
+
+**Free for personal use**: your home, your home lab, learning and hobby projects, under the [PolyForm Noncommercial License 1.0.0](LICENSE). **If you use it to make money, you need a paid license**: [what counts, and how to get one](COMMERCIAL_LICENSE.md).
+
+Everything up to commit [`309ff4f`](https://github.com/sparkoslab/spark-orders/tree/309ff4f) came out under MIT, and those copies stay MIT.
