@@ -124,7 +124,10 @@ function draw() {
 async function load(path = 'api/orders', body) { data = await ask(path, body); alerts = await ask('api/alerts'); draw(); return data; }
 const wide = () => matchMedia('(min-width: 861px)').matches;
 
-$('#tabs').onclick = e => { const b = e.target.closest('button'); if (b) { tab = b.dataset.tab; open = null; draw(); } };
+const here = () => [...$('#tabs').children].map(b => b.dataset.tab).find(t => '#' + t === location.hash) || 'coming';      // each tab has its own address, so Back and a refresh work
+function go() { tab = here(); open = null; if (data) draw(); }
+$('#tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.tab !== here()) history.pushState(null, '', '#' + b.dataset.tab); go(); };
+addEventListener('popstate', go); tab = here();
 $('#list').onclick = e => { const b = e.target.closest('.card'); if (b) { open = open === b.dataset.key && wide() ? null : b.dataset.key; draw(); $('#detail').scrollTop = 0; } };
 $('#check').onclick = async () => {
   const had = data.waiting;
