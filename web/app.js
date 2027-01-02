@@ -144,7 +144,7 @@ const wide = () => matchMedia('(min-width: 861px)').matches;
 function here() {
   const [, t, key] = /^#(\w+)(?:\/(.+))?$/.exec(location.hash) ?? [];
   const known = [...$('#tabs').children].some(b => b.dataset.tab === t);
-  try { return { tab: known ? t : 'coming', key: known && key ? decodeURIComponent(key) : null }; } catch { return { tab: t, key: null }; }
+  try { return { tab: known ? t : 'coming', key: known && key ? decodeURIComponent(key) : null }; } catch { history.replaceState(null, '', '#' + (known ? t : 'coming')); return { tab: known ? t : 'coming', key: null }; }
 }
 function go() {
   const was = open, at = here(); tab = at.tab; open = at.key;

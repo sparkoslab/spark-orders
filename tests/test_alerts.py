@@ -13,6 +13,8 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from unittest import mock
 
+socket.getfqdn = lambda name="": name                       # Python's web server asks the network for this computer's name first, 35 seconds on GitHub's Macs
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))

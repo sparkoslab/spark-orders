@@ -88,7 +88,7 @@ def read_config(f):
     if not f.exists():
         return None
     try:
-        return json.loads(f.read_text())
+        return json.loads(f.read_text(encoding="utf-8-sig"))             # -sig, because Notepad can put a mark in front
     except ValueError as e:
         raise SystemExit("config.json is not valid JSON: %s" % e) from None
 

@@ -1,3 +1,4 @@
+import os
 import sys
 import tempfile
 import unittest
@@ -84,7 +85,8 @@ class Store(unittest.TestCase):
             f = Path(d) / "data" / "orders.db"
             b = Book(f)
             mailbox.store(b, [mailbox.read(amazon(ago(1), "shipped", A, LAMP, "Arriving tomorrow", "B1"))])
-            self.assertEqual(f.stat().st_mode & 0o777, 0o600)
+            if os.name != "nt":                                      # Windows has no such bits: a file gets the rights of its folder
+                self.assertEqual(f.stat().st_mode & 0o777, 0o600)
             b.close()
             b = Book(f)
             self.assertEqual(len(self.view(b)), 1)
