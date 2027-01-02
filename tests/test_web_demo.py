@@ -412,6 +412,7 @@ class Page:
         names, key = [], "Alt+Tab" if self.kind == "webkit" and sys.platform == "darwin" else "Tab"
         for _ in range(30):
             p.keyboard.press(key)
+            p.evaluate("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")                # the ring is there one picture later
             tag, name, ring = p.evaluate("(() => { const e = document.activeElement, q = getComputedStyle(e); return [e.tagName, e.ariaLabel || e.getAttribute('aria-label') || e.innerText, e.matches(':focus-visible') && q.outlineStyle !== 'none' && parseFloat(q.outlineWidth) > 0]; })()")
             if tag == "BODY":
                 break
